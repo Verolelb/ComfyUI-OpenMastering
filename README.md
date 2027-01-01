@@ -44,7 +44,7 @@ Assistant with open methods, without a proprietary neural network:
    Reggae, Afrobeats, Amapiano, Salsa, Bossa Nova, Jazz, Classical, Epic
    Trailer, Podcast, ASMR… — or **your own target** created from a reference
    track connected to the `reference` input. The method and sources are in
-   [`docs/ETUDE-GENRES.md`](docs/ETUDE-GENRES.md).
+   [`docs/GENRE-STUDY.md`](docs/GENRE-STUDY.md).
 3. **Plan**: EQ curve = target − source difference (clamped to ±5 dB ×
    intensity), compression ratio derived from excess loudness range, side gain
    to match the target width.
@@ -60,9 +60,8 @@ profile; otherwise −14 streaming, −9 loud… to force a value),
 
 ## Genre study
 
-See [`docs/ETUDE-GENRES.md`](docs/ETUDE-GENRES.md) (in French): method,
-sources, tables of the 126 profiles (loudness, dynamics, width, tonal
-balance) and limits.
+See [`docs/GENRE-STUDY.md`](docs/GENRE-STUDY.md): method, sources, tables of
+the 126 profiles (loudness, dynamics, width, tonal balance) and limits.
 
 ## Module presets
 

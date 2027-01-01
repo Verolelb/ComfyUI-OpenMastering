@@ -1,134 +1,131 @@
-# Étude des genres — profils de mastering OpenMastering
+# Genre study — OpenMastering mastering profiles
 
-Ce document explique comment les **126 profils de genre** (`GENRE_TARGETS`,
-`om_engine.py`) et les presets par module ont été construits, ce qui est
-mesuré et ce qui est « voisé » (choix d'ingénieur), et quelles sont les
-limites.
+This document explains how the **126 genre profiles** (`GENRE_TARGETS`,
+`om_engine.py`) and the per-module presets were built, what is measured and
+what is "voiced" (engineer's choice), and what the limits are.
 
-## 1. Objectif
+## 1. Goal
 
-Un profil de genre décrit quatre choses, utilisées par l'assistant
-`Open Mastering Auto (AI)` :
+A genre profile describes four things, used by the `Open Mastering Auto (AI)`
+assistant:
 
-| Champ | Unité | Rôle |
+| Field | Unit | Role |
 |---|---|---|
-| `lufs` | LUFS (ITU-R BS.1770-4) | loudness intégrée visée pour le master |
-| `dynamic_range` | LU (loudness range, fenêtres 3 s) | dynamique visée ; l'assistant ne compresse que si le mix est **plus** dynamique que la cible |
-| `bands` | dB relatifs à la bande 1 kHz | équilibre tonal par bande d'octave : 31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4k · 8k · 16k Hz ; l'assistant applique l'écart cible − source (limité à ±5 dB × intensité) |
-| `width` | ratio RMS side/mid | largeur stéréo ; l'assistant ajuste le gain side dans [×0,5 ; ×1,8] |
+| `lufs` | LUFS (ITU-R BS.1770-4) | target integrated loudness for the master |
+| `dynamic_range` | LU (loudness range, 3 s windows) | target dynamics; the assistant compresses only if the mix is **more** dynamic than the target |
+| `bands` | dB relative to the 1 kHz band | tonal balance per octave band: 31.5 · 63 · 125 · 250 · 500 · 1k · 2k · 4k · 8k · 16k Hz; the assistant applies the target − source difference (clamped to ±5 dB × intensity) |
+| `width` | side/mid RMS ratio | stereo width; the assistant adjusts the side gain in [×0.5; ×1.8] |
 
 ## 2. Sources
 
-- **Loudness** : analyse publiée de **314 876 morceaux commerciaux**
-  (Freshly Baked Studios, « Average LUFS by genre ») donnant la médiane et
-  l'intervalle interquartile par catégorie ; analyse complémentaire sur
-  144 445 titres. Les catégories disponibles sont larges (Metal, Rock, Pop,
-  Dance/EDM, House, Electronic, Latin, Afrobeats, Indie, R&B/Soul,
-  Country/Folk, Hip-Hop/Rap, Gospel, Reggae/Dancehall, Singer-songwriter,
-  Jazz, Ambient).
+- **Loudness**: published analysis of **314,876 commercial tracks**
+  (Freshly Baked Studios, "Average LUFS by genre") giving the median and the
+  interquartile range per category; complementary analysis of 144,445 tracks.
+  The available categories are broad (Metal, Rock, Pop, Dance/EDM, House,
+  Electronic, Latin, Afrobeats, Indie, R&B/Soul, Country/Folk, Hip-Hop/Rap,
+  Gospel, Reggae/Dancehall, Singer-songwriter, Jazz, Ambient).
   https://freshlybakedstudios.com/blog/average-lufs-by-genre
-- **Étude AES (2024)** « Exploring… MixCheck Studio » (AES Convention Paper
-  10186) : analyse de loudness, profil tonal, compatibilité mono, clipping et
-  phase sur 30 genres déclarés par les utilisateurs — pas de table chiffrée
-  exploitable par genre.
+- **AES study (2024)** "Exploring… MixCheck Studio" (AES Convention Paper
+  10186): analysis of loudness, tonal profile, mono compatibility, clipping
+  and phase on 30 user-declared genres — no usable numeric table per genre.
   https://joshreiss.github.io/documents/2024/Mourgela2024Exploring.pdf
-- **Étude ISMIR 2015** sur l'évolution des dynamiques : la dynamique dépend
-  davantage de l'année de sortie que du genre ; les médianes historiques ne
-  sont pas des propriétés intrinsèques d'un style.
+- **ISMIR 2015 study** on the evolution of dynamics: dynamics depend more on
+  the release year than on the genre; historical medians are not intrinsic
+  properties of a style.
   https://archives.ismir.net/ismir2015/paper/000136.pdf
-- **Spotify** : normalisation de lecture à −14 LUFS (niveau d'écoute, pas une
-  cible de master).
+- **Spotify**: playback normalization at −14 LUFS (a listening level, not a
+  mastering target).
   https://artists.spotify.com/help/article/loudness-normalization
 
-### Ce qui n'existe pas publiquement
+### What does not exist publicly
 
-Aucune table publique vérifiable ne donne, genre par genre, la **LRA**, le
-**crest factor**, la **balance tonale par octave** ou le **rapport side/mid**
-d'un master. Ces champs sont donc des valeurs de **voicing** (pratique de
-mastering + instrumentation du style), pas des mesures. Elles sont
-volontairement modérées : aucun profil n'impose +12 dB dans une bande.
+No verifiable public table gives, genre by genre, the **LRA**, the **crest
+factor**, the **per-octave tonal balance** or the **side/mid ratio** of a
+master. These fields are therefore **voicing** values (mastering practice +
+style instrumentation), not measurements. They are deliberately moderate: no
+profile imposes +12 dB in a band.
 
-## 3. Méthode
+## 3. Method
 
-1. **Ancrage loudness** : quand la catégorie mesurée correspond au style, la
-   médiane publiée est reprise comme base (Pop −9,5 ; Rock −9,2 ; Metal −8,4 ;
-   Punk/Emo −8,5 ; Dance/EDM −8,7 ; House −9,1 ; Alternative −9,2 ; Electro
-   −9,0 ; Latin Pop −9,2… ; R&B/Soul −9,6 ; Country −9,6 ; Hip-Hop −9,7 ;
-   Gospel −9,9 ; Reggae −10,1 ; Singer-songwriter −10,6 ; Jazz −12,8 ;
-   Ambient −14,8).
-2. **Modération streaming** : les médianes mesurées sont des masters
-   « loudness war » (souvent écoutés après normalisation à −14 LUFS). Les
-   sous-genres sont décalés de ±0,3 à ±1,5 dB selon leur dynamique propre
-   (ex. Death Metal −7,8 ; Hardcore/Gabber −7,5 ; Pop Ballad −11,5 ;
-   Classical −18 ; Audiobook −18 ; ASMR −22).
-3. **Dynamique** : LRA d'autant plus élevée que le style est acoustique ou
-   large (Classical 13 LU, Orchestral 12, Ambient 9, Trap 4, Metal 3,5-4,5).
-4. **Équilibre tonal** : curves construites par famille :
-   - électronique/dance : sub et basse forts (+7…+10 dB à 63 Hz), médiums
-     creusés, aigus contrôlés ;
-   - metal : low-mid creusés (scoop), présence 2-4 kHz selon sous-genre,
-     black metal froid et fin (−3 dB sous 100 Hz, −11 dB à 16 kHz) ;
-   - hip-hop : sub +9…+10 dB à 63-125 Hz, aigus prudents ;
-   - acoustique/classique/jazz : pente douce, peu de sub, aigus naturels ;
-   - lo-fi/vaporwave : bande passante réduite (chute dès 4-8 kHz) ;
-   - parole : coupure sous 80-100 Hz, présence 250 Hz-3 kHz, chute au-delà.
-5. **Largeur** : 0,05-0,10 pour la voix seule, 0,35-0,45 pour l'acoustique et
-   le hip-hop, 0,50-0,58 pour pop/rock, 0,60-0,70 pour ambient, trance,
-   shoegaze, hyperpop, trailer.
+1. **Loudness anchoring**: when the measured category matches the style, the
+   published median is used as the base (Pop −9.5; Rock −9.2; Metal −8.4;
+   Punk/Emo −8.5; Dance/EDM −8.7; House −9.1; Alternative −9.2; Electro
+   −9.0; Latin Pop −9.2…; R&B/Soul −9.6; Country −9.6; Hip-Hop −9.7;
+   Gospel −9.9; Reggae −10.1; Singer-songwriter −10.6; Jazz −12.8;
+   Ambient −14.8).
+2. **Streaming moderation**: the measured medians are "loudness war" masters
+   (often listened to after normalization at −14 LUFS). Sub-genres are
+   shifted by ±0.3 to ±1.5 dB according to their own dynamics (e.g. Death
+   Metal −7.8; Hardcore/Gabber −7.5; Pop Ballad −11.5; Classical −18;
+   Audiobook −18; ASMR −22).
+3. **Dynamics**: LRA is higher when the style is acoustic or wide (Classical
+   13 LU, Orchestral 12, Ambient 9, Trap 4, Metal 3.5-4.5).
+4. **Tonal balance**: curves built per family:
+   - electronic/dance: strong sub and bass (+7…+10 dB at 63 Hz), scooped
+     mids, controlled highs;
+   - metal: scooped low-mids, presence 2-4 kHz depending on sub-genre, black
+     metal cold and thin (−3 dB below 100 Hz, −11 dB at 16 kHz);
+   - hip-hop: sub +9…+10 dB at 63-125 Hz, cautious highs;
+   - acoustic/classical/jazz: gentle slope, little sub, natural highs;
+   - lo-fi/vaporwave: reduced bandwidth (rolloff from 4-8 kHz);
+   - speech: cut below 80-100 Hz, presence 250 Hz-3 kHz, rolloff above.
+5. **Width**: 0.05-0.10 for voice alone, 0.35-0.45 for acoustic and hip-hop,
+   0.50-0.58 for pop/rock, 0.60-0.70 for ambient, trance, shoegaze,
+   hyperpop, trailer.
 
-Les 9 profils d'origine (Universal, Pop, EDM, Hip-Hop, Rock, Acoustic/Folk,
-Jazz/Classical, Lo-Fi, Podcast) sont conservés avec leurs bandes ; leurs
-cibles de loudness ont été alignées sur les médianes publiées (Pop −9,5,
-Rock −9,2, Hip-Hop −9,7, Jazz/Classical −18, Lo-Fi −12,5, etc.).
+The 9 original profiles (Universal, Pop, EDM, Hip-Hop, Rock, Acoustic/Folk,
+Jazz/Classical, Lo-Fi, Podcast) are kept with their bands; their loudness
+targets were aligned to the published medians (Pop −9.5, Rock −9.2, Hip-Hop
+−9.7, Jazz/Classical −18, Lo-Fi −12.5, etc.).
 
-## 4. Limites
+## 4. Limits
 
-- Les valeurs de loudness sont **descriptives** (médianes de titres
-  commercialisés), pas prescriptives. Un master à −14 LUFS reste valable, et
-  le réglage `target_lufs` du node permet de forcer n'importe quelle valeur
-  (−30…−5) au lieu de la loudness du genre (0 = loudness du genre).
-- Les champs tonaux, largeur et dynamique sont des voicings raisonnés : un
-  morceau de référence (entrée `reference`) donne une cible mesurée plus
-  fiable pour un projet précis.
-- Les sous-genres ne sont pas des mesures publiées séparément ; ils sont
-  extrapolés par famille, comme indiqué ci-dessus.
+- Loudness values are **descriptive** (medians of commercial releases), not
+  prescriptive. A master at −14 LUFS is still valid, and the node setting
+  `target_lufs` lets you force any value (−30…−5) instead of the genre
+  loudness (0 = genre loudness).
+- Tonal, width and dynamics fields are reasoned voicings: a reference track
+  (`reference` input) gives a more reliable measured target for a specific
+  project.
+- Sub-genres are not separately published measurements; they are extrapolated
+  per family, as stated above.
 
-## 5. Presets par module
+## 5. Per-module presets
 
-En plus des profils de genre, chaque module a des presets voisés :
+In addition to the genre profiles, each module has voiced presets:
 
-- **EQ** : Flat, De-Rumble, De-Mud, Warm, Airy, Club, Vocal Clarity, Smile,
+- **EQ**: Flat, De-Rumble, De-Mud, Warm, Airy, Club, Vocal Clarity, Smile,
   Pop Polish, Trap Sub, Boom Bap Warm, EDM Club, Trance Air, Rock Classic,
   Metal Scoop, Death Metal Grind, Black Metal Cold, Djent Tight, Doom Heavy,
   Acoustic Natural, Lo-Fi Tape, Jazz Smooth, Classical Open, Cinematic Wide,
   Reggae Roots, Vocal Bright, Broadcast Voice, Bass Boost, Sub Cut.
-- **Dynamics** : Off, Gentle Glue, Punchy, Broadcast, Pop Glue, Rock Glue,
+- **Dynamics**: Off, Gentle Glue, Punchy, Broadcast, Pop Glue, Rock Glue,
   EDM Pump, Trap Punch, Metal Tight, Drum Bus, Parallel Smash, Vocal Level,
   Podcast Level, Classical Gentle, Ambient Slow.
-- **Limiter** : Limit -1 dBTP, Safe -2 dBTP, Push +3/+6/+9 dB, CD -0.3 dBTP,
+- **Limiter**: Limit -1 dBTP, Safe -2 dBTP, Push +3/+6/+9 dB, CD -0.3 dBTP,
   Transparent -1 dBTP, Streaming -1 dBTP, Fast EDM, Rock Punch, Slow
   Classical, Vinyl Safety -3 dBTP.
-- **Imager** : Natural, Narrow, Wide, Wide + Mono Bass, Mono, Bass Mono
+- **Imager**: Natural, Narrow, Wide, Wide + Mono Bass, Mono, Bass Mono
   100 Hz, Club Wide, Vocal Focus, Retro Narrow, Ambient Ultra Wide, Ear Wide,
   Mono Bass 150 Hz.
-- **Exciter** : Off, Subtle Air, Bright, Warm Tape, Metal Grit, Vocal Presence,
+- **Exciter**: Off, Subtle Air, Bright, Warm Tape, Metal Grit, Vocal Presence,
   Lo-Fi Crush, Cinematic Shimmer, 808 Bite, Pop Sparkle.
 
-## 6. Tableaux des profils (générés depuis `om_engine.GENRE_TARGETS`)
+## 6. Tables of profiles (generated from `om_engine.GENRE_TARGETS`)
 
-Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4k · 8k · 16k).
+Bands in dB relative to 1 kHz (31.5 · 63 · 125 · 250 · 500 · 1k · 2k · 4k · 8k · 16k).
 
 
 ### Core (1)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Universal / Balanced | -14.0 | 6.0 | 0.45 | `+4.0 +7.0 +6.0 +4.0 +2.0 +0.0 -1.0 -3.0 -4.0 -6.0` |
 
 
 ### Pop (13)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Pop | -9.5 | 5.0 | 0.50 | `+6.0 +8.0 +7.0 +4.0 +1.0 +0.0 -1.5 -3.5 -4.0 -5.5` |
 | Pop Ballad | -11.5 | 7.0 | 0.45 | `+4.0 +6.0 +5.0 +3.0 +1.0 +0.0 -1.5 -3.0 -4.5 -6.5` |
@@ -147,7 +144,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Rock (13)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Rock | -9.2 | 6.0 | 0.55 | `+4.0 +6.0 +5.0 +4.0 +2.0 +0.0 -2.0 -3.5 -5.0 -8.0` |
 | Classic Rock | -10.5 | 7.0 | 0.52 | `+4.0 +6.0 +5.0 +3.5 +2.0 +0.0 -1.5 -3.0 -4.5 -7.0` |
@@ -166,7 +163,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Metal (10)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Metal | -8.4 | 4.5 | 0.52 | `+5.0 +7.0 +6.0 +4.0 +1.0 +0.0 -2.0 -3.5 -5.0 -7.5` |
 | Heavy Metal | -8.4 | 4.5 | 0.50 | `+5.0 +7.0 +6.0 +4.0 +1.5 +0.0 -1.5 -3.0 -4.5 -6.5` |
@@ -182,7 +179,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Electronic (31)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | EDM | -8.7 | 4.0 | 0.55 | `+8.0 +10.0 +8.0 +4.0 +1.0 +0.0 -1.0 -3.5 -4.0 -5.0` |
 | House | -9.1 | 5.0 | 0.58 | `+7.0 +9.0 +8.0 +4.0 +1.0 +0.0 -1.5 -3.5 -4.5 -6.0` |
@@ -219,7 +216,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Hip-Hop / R&B (12)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Hip-Hop | -9.7 | 5.0 | 0.40 | `+8.0 +10.0 +9.0 +5.0 +1.0 +0.0 -2.0 -4.0 -5.5 -8.0` |
 | Boom Bap | -10.5 | 6.5 | 0.38 | `+6.0 +8.0 +7.0 +4.5 +1.5 +0.0 -2.0 -4.5 -6.5 -10.0` |
@@ -237,7 +234,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Caribbean / Latin / African (11)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Reggae | -10.1 | 6.0 | 0.48 | `+7.0 +9.0 +8.0 +4.5 +1.0 +0.0 -2.0 -4.0 -5.5 -8.0` |
 | Dancehall | -9.6 | 5.0 | 0.50 | `+7.0 +9.0 +8.0 +4.0 +1.0 +0.0 -2.0 -3.5 -5.0 -7.0` |
@@ -254,7 +251,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Acoustic / Roots (8)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Acoustic / Folk | -11.5 | 8.0 | 0.35 | `+0.0 +2.0 +3.0 +3.0 +2.0 +0.0 -1.5 -3.0 -5.0 -8.0` |
 | Singer-Songwriter | -10.6 | 7.5 | 0.38 | `+1.0 +3.0 +4.0 +3.5 +2.0 +0.0 -1.5 -3.0 -4.5 -7.0` |
@@ -268,7 +265,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Jazz & Classical (10)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Jazz | -12.8 | 9.0 | 0.42 | `+2.0 +4.0 +3.0 +3.0 +1.5 +0.0 -1.5 -3.5 -5.5 -9.0` |
 | Modern Jazz / Fusion | -11.0 | 8.0 | 0.48 | `+3.0 +5.0 +4.0 +3.5 +1.5 +0.0 -1.5 -3.0 -4.5 -7.0` |
@@ -284,7 +281,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### World (5)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Gamelan | -14.0 | 9.0 | 0.42 | `+1.0 +3.0 +3.0 +3.0 +1.5 +0.0 -1.5 -4.0 -7.0 -12.0` |
 | Indian Classical | -15.0 | 11.0 | 0.38 | `+0.0 +2.0 +3.0 +3.0 +1.5 +0.0 -1.5 -3.5 -6.0 -10.0` |
@@ -295,7 +292,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Industrial / Dark (2)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Industrial / EBM | -9.0 | 4.0 | 0.48 | `+7.0 +9.0 +8.0 +4.0 +1.0 +0.0 -1.5 -3.0 -3.5 -5.5` |
 | Darkwave / Goth | -10.0 | 6.0 | 0.52 | `+4.0 +6.0 +5.0 +4.0 +2.0 +0.0 -1.5 -3.5 -5.0 -8.0` |
@@ -303,7 +300,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Screen / Stage (5)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Video Game OST | -13.5 | 8.0 | 0.55 | `+5.0 +7.0 +6.0 +4.0 +1.5 +0.0 -1.5 -3.0 -4.0 -6.0` |
 | Anime OST | -10.5 | 6.5 | 0.56 | `+5.0 +7.0 +6.0 +3.5 +1.5 +0.0 -1.5 -3.0 -4.0 -5.5` |
@@ -314,7 +311,7 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 
 ### Spoken (5)
 
-| Profil | LUFS | Dyn. (LU) | Largeur | Bandes (dB rel. 1 kHz) |
+| Profile | LUFS | Dyn. (LU) | Width | Bands (dB rel. 1 kHz) |
 |---|---:|---:|---:|---|
 | Spoken Word / Poetry | -16.0 | 6.0 | 0.20 | `-4.0 +0.0 +2.0 +3.0 +2.5 +0.0 -1.0 -3.0 -6.0 -10.0` |
 | Podcast / Speech | -16.0 | 5.0 | 0.10 | `-8.0 -3.0 +0.0 +3.0 +3.0 +0.0 -1.0 -3.0 -8.0 -14.0` |
@@ -323,4 +320,4 @@ Bandes en dB relatifs à 1 kHz (31,5 · 63 · 125 · 250 · 500 · 1k · 2k · 4
 | ASMR | -22.0 | 4.0 | 0.55 | `-12.0 -6.0 +0.0 +3.0 +3.0 +0.0 -1.5 -4.0 -10.0 -16.0` |
 
 
-Total : **126 profils**.
+Total: **126 profiles**.
