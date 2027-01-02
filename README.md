@@ -77,6 +77,8 @@ The result is controlled, reproducible and editable.
 
 ## Example workflow
 
+![OpenMastering workflow example](docs/workflow-example.webp)
+
 `workflows/OpenMastering_Auto_Mastering_AB.json`: `LoadAudio` → dry to
 `Open Mastering A/B Compare` and `SaveAudio`, wet via `Open Mastering Auto`
 (master) → A/B compare, two `Open Mastering Level Meter` + `Preview Image`,
