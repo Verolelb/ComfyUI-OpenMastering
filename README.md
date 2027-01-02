@@ -90,6 +90,11 @@ and saving of the master. Pick your audio file in `LoadAudio`.
 - EQ and analysis work by FFT on the whole track (no latency, no time shift
   for the dry/wet mix).
 
+## License
+
+This project is licensed under the GNU General Public License v3.0. See the
+[LICENSE](LICENSE) file for details.
+
 ## Support
 
 If you like this project: https://ko-fi.com/Y1S32DARR7
